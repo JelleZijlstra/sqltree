@@ -1103,11 +1103,8 @@ def _parse_subquery_factor(
 ) -> SubqueryFactor:
     subselect = _parse_subselect(p, require_parens=True)
     as_kw = _maybe_consume_keyword(p, "AS")
-    if as_kw:
-        alias = _parse_identifier(p)
-    else:
-        alias = _maybe_parse_identifier(p)
-    left_paren = _maybe_consume_punctuation(p, "(")
+    alias = _parse_identifier(p) if as_kw is not None else _maybe_parse_identifier(p)
+    left_paren = _maybe_consume_punctuation(p, "(") if alias is not None else None
     if left_paren is not None:
         col_list = _parse_comma_separated(p, _parse_identifier)
         right_paren = _expect_punctuation(p, ")")

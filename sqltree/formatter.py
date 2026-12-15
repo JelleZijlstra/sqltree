@@ -660,14 +660,16 @@ class Formatter(Visitor[None]):
     def visit_SimpleTableName(self, node: p.SimpleTableName) -> None:
         self.visit(node.identifier)
 
-    def visit_SubQueryFactor(self, node: p.SubqueryFactor) -> None:
+    def visit_SubqueryFactor(self, node: p.SubqueryFactor) -> None:
         self.maybe_visit(node.lateral_kw, add_space=True)
         self.visit(node.table_subquery)
-        self.maybe_visit(node.as_kw, else_write="AS", add_space=True)
-        self.maybe_visit(node.alias)
+        if node.alias is not None:
+            self.add_space()
+            self.maybe_visit(node.as_kw, add_space=True)
+            self.visit(node.alias)
         if node.col_list:
             self.maybe_visit(node.left_paren, else_write="(")
-            self.write_comma_list(node.col_list)
+            self.write_comma_list(node.col_list, with_space=False)
             self.maybe_visit(node.right_paren, else_write=")")
 
     def visit_TableReferenceList(self, node: p.TableReferenceList) -> None:
@@ -760,11 +762,7 @@ def _get_lines_for_field(
         types = {t for t in args if t is not NoneType}
     else:
         is_optional = False
-        if isinstance(field_obj.type, str):
-            obj_type = getattr(p, field_obj.type)
-        else:
-            obj_type = field_obj.type
-        types = {obj_type}
+        types = {field_obj.type}
     if (
         types
         <= {

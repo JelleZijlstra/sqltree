@@ -646,6 +646,14 @@ def test_table_reference() -> None:
 
 
 def test_table_subquery() -> None:
+    assert (
+        format("select * from lateral (select 1, 2) as t(a, b)")
+        == "SELECT *\nFROM LATERAL (\n    SELECT 1, 2) AS t(a, b)\n"
+    )
+    with pytest.raises(ParseError):
+        format("select * from (select 1) as")
+    with pytest.raises(ParseError):
+        format("select * from (select 1) (a)")
     assert format("select x from (select a from b) as a", indent=12) == """
             SELECT x
             FROM (
