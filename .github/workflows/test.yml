@@ -6,7 +6,7 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     strategy:
       matrix:
         include:
@@ -26,16 +26,16 @@ jobs:
           python: '3.11'
           toxenv: py311
         - name: black
-          python: '3.9'
+          python: '3.14'
           toxenv: black
         - name: pyanalyze
           python: '3.9'
           toxenv: pyanalyze
 
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v7
     - name: Set up Python ${{ matrix.python }}
-      uses: actions/setup-python@v4
+      uses: actions/setup-python@v7
       with:
         python-version: ${{ matrix.python }}
     - name: Install dependencies

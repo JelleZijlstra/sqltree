@@ -762,8 +762,7 @@ def _get_lines_for_field(
         is_optional = False
         types = {field_obj.type}
     if (
-        types
-        <= {
+        types <= {
             p.Keyword,
             p.KeywordSequence,
             p.StringLiteral,
