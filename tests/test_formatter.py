@@ -560,6 +560,16 @@ def test_union() -> None:
     )
 
 
+def test_union_in_cte() -> None:
+    sql = "with x as (select a from t union all select a from u) select a from x"
+    expected = (
+        "WITH x AS (\n    SELECT a\n    FROM t\n    UNION ALL\n"
+        "    SELECT a\n    FROM u)\nSELECT a\nFROM x\n"
+    )
+    assert format(sql) == expected
+    assert format(expected) == expected
+
+
 def test_multi_split() -> None:
     sql = """
         SELECT
