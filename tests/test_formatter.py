@@ -283,6 +283,19 @@ def test_expression():
     assert format("select a div b") == "SELECT a DIV b\n"
 
 
+def test_ilike() -> None:
+    redshift = Dialect(Vendor.redshift)
+    assert (
+        format("select x from t where x ilike 'A%'", redshift)
+        == "SELECT x\nFROM t\nWHERE x ILIKE 'A%'\n"
+    )
+    assert (
+        format("select x not -- hello\nilike y", redshift)
+        == "SELECT x NOT ILIKE -- hello\ny\n"
+    )
+    assert format("select ilike from t") == "SELECT ilike\nFROM t\n"
+
+
 def test_cast() -> None:
     assert format("select cast(1 as binary)") == "SELECT CAST(1 AS BINARY)\n"
     assert format("select cast(1 as binary(5))") == "SELECT CAST(1 AS BINARY(5))\n"
