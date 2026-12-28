@@ -79,7 +79,7 @@ def tokenize(sql: str, dialect: Dialect) -> Iterable[Token]:
     while pi.has_next():
         start_index = pi.next_pos
         char = pi.next()
-        if char.isalpha():
+        if char.isalpha() or char == "_":
             pi.wind_back()
             text = _consume_identifier(pi)
             token_type = TokenType.identifier

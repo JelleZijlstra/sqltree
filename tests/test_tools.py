@@ -14,3 +14,7 @@ def test_get_tables() -> None:
     assert get_tables("SHOW COLUMNS FROM x") == ["x"]
     assert get_tables("SHOW COLUMNS FROM `x`") == ["x"]
     assert get_tables("SHOW INDEXES FROM `x`.`y`") == ["x.y"]
+
+
+def test_leading_underscore() -> None:
+    assert get_tables("SELECT * FROM _events, src.__log2") == ["_events", "src.__log2"]
