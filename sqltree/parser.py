@@ -675,7 +675,7 @@ class DefaultValues(Node):
 @dataclass
 class Subselect(Expression):
     left_paren: Optional[Punctuation]
-    select: Select
+    select: Union[Select, UnionStatement]
     right_paren: Optional[Punctuation]
 
 
@@ -1586,10 +1586,10 @@ def _parse_value_list(p: Parser) -> ValueList:
 
 def _parse_subselect(p: Parser, require_parens: bool) -> Subselect:
     if not require_parens:
-        select = _parse_single_select(p)
-        return Subselect(None, select, None)
+        # Leave any following UNION for the enclosing query.
+        return Subselect(None, _parse_single_select(p), None)
     left = _expect_punctuation(p, "(")
-    select = _parse_single_select(p)
+    select = _parse_select(p)
     right = _expect_punctuation(p, ")")
     return Subselect(left, select, right)
 
