@@ -29,6 +29,7 @@ class Feature(enum.Enum):
     comma_offset = 11  # LIMIT offset, row_count
     limit_all = 12  # LIMIT ALL
     colon_cast = 13  # using :: for casting
+    pipes_as_concat = 14  # || concatenates strings instead of acting as OR
     window_functions = 15  # OVER and WINDOW
 
 
@@ -143,6 +144,7 @@ _FEATURES: Dict[Feature, Dict[Vendor, Union[bool, Tuple[Version, Version]]]] = {
     Feature.comma_offset: {Vendor.mysql: True, Vendor.redshift: False},
     Feature.limit_all: {Vendor.mysql: False, Vendor.redshift: True},
     Feature.colon_cast: {Vendor.mysql: False, Vendor.redshift: True},
+    Feature.pipes_as_concat: {Vendor.mysql: False},
 }
 _missing_features = set(Feature) - set(_FEATURES)
 assert not _missing_features, f"missing settings for {_missing_features}"

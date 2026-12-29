@@ -590,7 +590,7 @@ class Formatter(Visitor[None]):
         self.write_punctuation(node.right_paren)
 
     def visit_BinOp(self, node: p.BinOp) -> None:
-        precedence = node.get_precedence()
+        precedence = node.get_precedence(self.dialect)
         if precedence >= p.MIN_BOOLEAN_PRECEDENCE:
             self.clear_trailing_space()
             with self.add_indent():
@@ -617,7 +617,7 @@ class Formatter(Visitor[None]):
             self.visit(node.expr)
 
     def visit_BinOp_multiline(self, node: p.BinOp) -> None:
-        precedence = node.get_precedence()
+        precedence = node.get_precedence(self.dialect)
         self.force_indentation()
         self._maybe_multiline(node.left, precedence)
         self.start_new_line()
@@ -626,7 +626,10 @@ class Formatter(Visitor[None]):
         self._maybe_multiline(node.right, precedence)
 
     def _maybe_multiline(self, node: p.Node, precedence: int) -> None:
-        if isinstance(node, p.BinOp) and node.get_precedence() == precedence:
+        if (
+            isinstance(node, p.BinOp)
+            and node.get_precedence(self.dialect) == precedence
+        ):
             self.visit_BinOp_multiline(node)
         else:
             self.visit(node)

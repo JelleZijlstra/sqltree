@@ -12,7 +12,7 @@ from typing import (
     Union,
 )
 
-from sqltree.dialect import Dialect, Feature
+from sqltree.dialect import DEFAULT_DIALECT, Dialect, Feature
 
 from .location import Location
 from .peeking_iterator import PeekingIterator
@@ -225,9 +225,9 @@ class BinOp(Expression):
     op: Union[Punctuation, Keyword]
     right: Expression
 
-    def get_precedence(self) -> int:
-        op = self.op.text
-        return _PRECEDENCE_OF_OP[op]
+    def get_precedence(self, dialect: Dialect = DEFAULT_DIALECT) -> int:
+        op = P(self.op.text) if isinstance(self.op, Punctuation) else K(self.op.text)
+        return _PRECEDENCE_OF_OP[_binop_key(op, dialect)]
 
 
 @dataclass
@@ -730,7 +730,7 @@ class DefaultValues(Node):
 @dataclass
 class Subselect(Expression):
     left_paren: Optional[Punctuation]
-    select: Select
+    select: Union[Select, UnionStatement]
     right_paren: Optional[Punctuation]
 
 
@@ -1649,10 +1649,10 @@ def _parse_value_list(p: Parser) -> ValueList:
 
 def _parse_subselect(p: Parser, require_parens: bool) -> Subselect:
     if not require_parens:
-        select = _parse_single_select(p)
-        return Subselect(None, select, None)
+        # Leave any following UNION for the enclosing query.
+        return Subselect(None, _parse_single_select(p), None)
     left = _expect_punctuation(p, "(")
-    select = _parse_single_select(p)
+    select = _parse_select(p)
     right = _expect_punctuation(p, ")")
     return Subselect(left, select, right)
 
@@ -2270,6 +2270,7 @@ _BINOP_PRECEDENCE = [
     (P("<<"), P(">>")),
     (P("&"),),
     (P("|"),),
+    (P("||"),),
     (
         P("="),
         P("<=>"),
@@ -2293,15 +2294,19 @@ _BINOP_PRECEDENCE = [
     # TODO: BETWEEN, CASE, WHEN, THEN, ELSE
     (K("AND"), P("&&")),
     (K("XOR"),),
-    (K("OR"), P("||")),
+    (K("OR"),),
 ]
 _MIN_PRECEDENCE = len(_BINOP_PRECEDENCE) - 1
 _PRECEDENCE_OF_OP = {
-    text: precedence
-    for precedence, ops in enumerate(_BINOP_PRECEDENCE)
-    for _, text in ops
+    op: precedence for precedence, ops in enumerate(_BINOP_PRECEDENCE) for op in ops
 }
-MIN_BOOLEAN_PRECEDENCE = _PRECEDENCE_OF_OP["AND"]
+MIN_BOOLEAN_PRECEDENCE = _PRECEDENCE_OF_OP[K("AND")]
+
+
+def _binop_key(op: Tuple[TokenType, str], dialect: Dialect) -> Tuple[TokenType, str]:
+    if op == P("||") and not dialect.supports_feature(Feature.pipes_as_concat):
+        return K("OR")
+    return op
 
 
 def _parse_expression(p: Parser) -> Expression:
@@ -2317,8 +2322,8 @@ def _parse_binop(p: Parser, precedence: int) -> Expression:
         token = p.pi.peek()
         if token is None:
             return left
-        options = _BINOP_PRECEDENCE[precedence]
-        if any(token.typ is typ and token.text == text for typ, text in options):
+        key = _binop_key((token.typ, token.text), p.dialect)
+        if _PRECEDENCE_OF_OP.get(key) == precedence:
             p.pi.next()
             if token.typ is TokenType.punctuation:
                 op = Punctuation(token, token.text)
