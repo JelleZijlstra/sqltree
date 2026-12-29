@@ -193,6 +193,21 @@ def test_select() -> None:
     assert format("select 1 as `x y`") == "SELECT 1 AS `x y`\n"
 
 
+def test_implicit_select_alias() -> None:
+    assert format("select count(*) c from t") == "SELECT count(*) c\nFROM t\n"
+    assert (
+        format("select t.x x1, a + b `my sum`, y as z from t")
+        == "SELECT t.x x1, a + b `my sum`, y AS z\nFROM t\n"
+    )
+    assert format("select x limit 1", Dialect(Vendor.presto)) == "SELECT x\nLIMIT 1\n"
+    with pytest.raises(ParseError):
+        format("select x as from t")
+    with pytest.raises(ParseError):
+        format("select * c from t")
+    with pytest.raises(ParseError):
+        format("select t.* c from t")
+
+
 def test_select_into() -> None:
     # locations for INTO
     assert format("select 1 into outfile 'x'") == "SELECT 1\nINTO OUTFILE 'x'\n"

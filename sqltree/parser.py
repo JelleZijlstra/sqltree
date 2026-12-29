@@ -2158,10 +2158,19 @@ def _parse_identifier(p: Parser) -> Identifier:
 
 def _parse_select_expr(p: Parser) -> SelectExpr:
     expr = _parse_expression(p)
-    alias = None
     as_kw = _maybe_consume_keyword(p, "AS")
     if as_kw is not None:
         alias = _parse_identifier(p)
+    elif _next_is_keyword(p, "LIMIT"):
+        # LIMIT can start a clause even in dialects where it is not reserved.
+        alias = None
+    elif isinstance(expr, Star) or (
+        isinstance(expr, Dotted) and isinstance(expr.right, Punctuation)
+    ):
+        # A wildcard can expand to multiple columns.
+        alias = None
+    else:
+        alias = _maybe_parse_identifier(p)
     return SelectExpr(expr, as_kw, alias)
 
 
