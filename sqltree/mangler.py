@@ -8,7 +8,7 @@ Makes the following changes:
 - Attaches all comments (except at the beginning of the string) to
   a neighboring token.
 - Turns the following pairs of keywords into a single token:
-  IS NOT, NOT IN, NOT LIKE, NOT REGEXP
+  IS NOT, NOT IN, NOT LIKE, NOT ILIKE, NOT REGEXP
 - Adds an EOF token at the end
 
 """
@@ -18,7 +18,13 @@ from typing import Iterable, List
 from .location import Location
 from .tokenizer import Token, TokenType
 
-KEYWORD_PAIRS = [("IS", "NOT"), ("NOT", "IN"), ("NOT", "LIKE"), ("NOT", "REGEXP")]
+KEYWORD_PAIRS = [
+    ("IS", "NOT"),
+    ("NOT", "IN"),
+    ("NOT", "LIKE"),
+    ("NOT", "ILIKE"),
+    ("NOT", "REGEXP"),
+]
 
 
 def mangle(tokens: Iterable[Token]) -> Iterable[Token]:

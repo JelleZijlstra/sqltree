@@ -2220,6 +2220,8 @@ _BINOP_PRECEDENCE = [
         K("IS NOT"),
         K("NOT LIKE"),
         K("LIKE"),
+        K("NOT ILIKE"),
+        K("ILIKE"),
         K("NOT REGEXP"),
         K("REGEXP"),
         K("NOT IN"),
