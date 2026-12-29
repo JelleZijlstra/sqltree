@@ -7,6 +7,16 @@ from sqltree.tokenizer import Token, TokenType
 T = Token(TokenType.keyword, "x", Location("x", 1, 1))
 
 
+def test_nested_union() -> None:
+    tree = sqltree("select 1 union (select 2 union all select 3) union select 4")
+    assert isinstance(tree, p.UnionStatement)
+    assert len(tree.others) == 2
+    nested = tree.others[0].select.select
+    assert isinstance(nested, p.UnionStatement)
+    assert len(nested.others) == 1
+    assert nested.others[0].all_kw == p.Keyword(T, "ALL")
+
+
 def test() -> None:
     tree = sqltree("SELECT * FROM a")
     assert tree == p.Select(
@@ -219,3 +229,19 @@ def test() -> None:
             ],
         ),
     )
+
+
+def test_concat_precedence() -> None:
+    sql = "SELECT a || b = c"
+    for vendor in (Vendor.ansi, Vendor.presto, Vendor.trino, Vendor.redshift):
+        tree = sqltree(sql, Dialect(vendor))
+        assert isinstance(tree, p.Select)
+        expr = tree.select_exprs[0].node.expr
+        assert isinstance(expr, p.BinOp) and expr.op.text == "="
+        assert isinstance(expr.left, p.BinOp) and expr.left.op.text == "||"
+
+    tree = sqltree(sql, Dialect(Vendor.mysql))
+    assert isinstance(tree, p.Select)
+    expr = tree.select_exprs[0].node.expr
+    assert isinstance(expr, p.BinOp) and expr.op.text == "||"
+    assert isinstance(expr.right, p.BinOp) and expr.right.op.text == "="

@@ -588,6 +588,16 @@ def test_union() -> None:
     )
 
 
+def test_union_in_cte() -> None:
+    sql = "with x as (select a from t union all select a from u) select a from x"
+    expected = (
+        "WITH x AS (\n    SELECT a\n    FROM t\n    UNION ALL\n"
+        "    SELECT a\n    FROM u)\nSELECT a\nFROM x\n"
+    )
+    assert format(sql) == expected
+    assert format(expected) == expected
+
+
 def test_multi_split() -> None:
     sql = """
         SELECT
@@ -1072,4 +1082,16 @@ def test_placeholder() -> None:
     assert (
         format("select * from x where x = %(x)s")
         == "SELECT *\nFROM x\nWHERE x = %(x)s\n"
+    )
+
+
+def test_concat() -> None:
+    for vendor in (Vendor.ansi, Vendor.presto, Vendor.trino, Vendor.redshift):
+        assert (
+            format("select a||'-'||b from t", Dialect(vendor))
+            == "SELECT a || '-' || b\nFROM t\n"
+        )
+    assert (
+        format("select * from t where a || b")
+        == "SELECT *\nFROM t\nWHERE\n    a\n    || b\n"
     )
