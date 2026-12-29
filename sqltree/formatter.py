@@ -490,10 +490,19 @@ class Formatter(Visitor[None]):
         self.add_space()
         self.visit(node.over_kw)
         self.add_space()
-        self.visit(node.window)
+        self._visit_window_part(node.window)
+
+    def _visit_window_part(self, node: p.Node) -> None:
+        # A quoted window name like `rows` can start a frame if unquoted.
+        delimiter = self.dialect.get_identifier_delimiter()
+        if isinstance(node, p.Identifier) and node.token.text.startswith(delimiter):
+            self.write(f"{delimiter}{node.text}{delimiter}")
+            self.add_comments_from_leaf(node)
+        else:
+            self.visit(node)
 
     def visit_NamedWindow(self, node: p.NamedWindow) -> None:
-        self.visit(node.name)
+        self._visit_window_part(node.name)
         self.add_space()
         self.visit(node.as_kw)
         self.add_space()
@@ -510,7 +519,7 @@ class Formatter(Visitor[None]):
             if part is not None:
                 if not first:
                     self.add_space()
-                self.visit(part)
+                self._visit_window_part(part)
                 first = False
         self.visit(node.right_paren)
 

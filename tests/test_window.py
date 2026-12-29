@@ -34,6 +34,13 @@ def test_named_window() -> None:
     )
 
 
+@pytest.mark.parametrize("window", ["(`rows` ORDER BY y)", "`rows`"])
+def test_quoted_window_name(window: str) -> None:
+    query = f"SELECT sum(x) OVER {window}\nFROM t\nWINDOW `rows` AS (PARTITION BY z)"
+    assert format(query) == query + "\n"
+    assert format(format(query)) == format(query)
+
+
 @pytest.mark.parametrize(
     "spec",
     [
