@@ -219,3 +219,19 @@ def test() -> None:
             ],
         ),
     )
+
+
+def test_concat_precedence() -> None:
+    sql = "SELECT a || b = c"
+    for vendor in (Vendor.ansi, Vendor.presto, Vendor.trino, Vendor.redshift):
+        tree = sqltree(sql, Dialect(vendor))
+        assert isinstance(tree, p.Select)
+        expr = tree.select_exprs[0].node.expr
+        assert isinstance(expr, p.BinOp) and expr.op.text == "="
+        assert isinstance(expr.left, p.BinOp) and expr.left.op.text == "||"
+
+    tree = sqltree(sql, Dialect(Vendor.mysql))
+    assert isinstance(tree, p.Select)
+    expr = tree.select_exprs[0].node.expr
+    assert isinstance(expr, p.BinOp) and expr.op.text == "||"
+    assert isinstance(expr.right, p.BinOp) and expr.right.op.text == "="

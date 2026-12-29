@@ -1058,3 +1058,15 @@ def test_placeholder() -> None:
         format("select * from x where x = %(x)s")
         == "SELECT *\nFROM x\nWHERE x = %(x)s\n"
     )
+
+
+def test_concat() -> None:
+    for vendor in (Vendor.ansi, Vendor.presto, Vendor.trino, Vendor.redshift):
+        assert (
+            format("select a||'-'||b from t", Dialect(vendor))
+            == "SELECT a || '-' || b\nFROM t\n"
+        )
+    assert (
+        format("select * from t where a || b")
+        == "SELECT *\nFROM t\nWHERE\n    a\n    || b\n"
+    )
