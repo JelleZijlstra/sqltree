@@ -238,7 +238,8 @@ class Formatter(Visitor[None]):
         self.write_comma_list(node.expr)
 
     def visit_OrderByClause(self, node: p.OrderByClause) -> None:
-        self.start_new_line()
+        if not self.parent_isinstance(p.WindowSpec):
+            self.start_new_line()
         self.visit(node.kwseq)
         self.write_comma_list(node.expr)
 
@@ -359,6 +360,7 @@ class Formatter(Visitor[None]):
         self.maybe_visit(node.where)
         self.maybe_visit(node.group_by)
         self.maybe_visit(node.having)
+        self.maybe_visit(node.window)
         self.maybe_visit(node.order_by)
         self.maybe_visit(node.limit)
         self.maybe_visit(node.into_before_lock_mode)
@@ -482,6 +484,51 @@ class Formatter(Visitor[None]):
         self.visit(node.left_paren)
         self.write_comma_list(node.args, with_space=False)
         self.visit(node.right_paren)
+
+    def visit_WindowFunction(self, node: p.WindowFunction) -> None:
+        self.visit(node.call)
+        self.add_space()
+        self.visit(node.over_kw)
+        self.add_space()
+        self.visit(node.window)
+
+    def visit_NamedWindow(self, node: p.NamedWindow) -> None:
+        self.visit(node.name)
+        self.add_space()
+        self.visit(node.as_kw)
+        self.add_space()
+        self.visit(node.spec)
+
+    def visit_PartitionBy(self, node: p.PartitionBy) -> None:
+        self.visit(node.kwseq)
+        self.write_comma_list(node.exprs)
+
+    def visit_WindowSpec(self, node: p.WindowSpec) -> None:
+        self.visit(node.left_paren)
+        first = True
+        for part in (node.base, node.partition_by, node.order_by, node.frame):
+            if part is not None:
+                if not first:
+                    self.add_space()
+                self.visit(part)
+                first = False
+        self.visit(node.right_paren)
+
+    def visit_WindowFrame(self, node: p.WindowFrame) -> None:
+        self.visit(node.unit)
+        self.add_space()
+        self.maybe_visit(node.between_kw, add_space=True)
+        self.visit(node.start)
+        if node.and_kw is not None and node.end is not None:
+            self.add_space()
+            self.visit(node.and_kw)
+            self.add_space()
+            self.visit(node.end)
+
+    def visit_FrameOffset(self, node: p.FrameOffset) -> None:
+        self.visit(node.amount)
+        self.add_space()
+        self.visit(node.direction)
 
     def visit_Parenthesized(self, node: p.Parenthesized) -> None:
         self.visit(node.left_punc)

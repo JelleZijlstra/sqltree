@@ -29,6 +29,7 @@ class Feature(enum.Enum):
     comma_offset = 11  # LIMIT offset, row_count
     limit_all = 12  # LIMIT ALL
     colon_cast = 13  # using :: for casting
+    window_functions = 15  # OVER and WINDOW
 
 
 @dataclass
@@ -129,6 +130,7 @@ _FEATURES: Dict[Feature, Dict[Vendor, Union[bool, Tuple[Version, Version]]]] = {
     Feature.default_values_on_insert: {Vendor.mysql: False, Vendor.redshift: True},
     Feature.insert_select_require_parens: {Vendor.mysql: False, Vendor.redshift: True},
     Feature.replace: {Vendor.mysql: True, Vendor.redshift: False},
+    Feature.window_functions: {Vendor.mysql: ((8,), None)},
     Feature.with_clause: {
         Vendor.mysql: False,
         Vendor.presto: True,

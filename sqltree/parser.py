@@ -434,6 +434,60 @@ class OrderByClause(Clause):
 
 
 @dataclass
+class FrameOffset(Node):
+    amount: Expression
+    direction: Keyword
+
+
+FrameBound = Union[KeywordSequence, FrameOffset]
+
+
+@dataclass
+class WindowFrame(Node):
+    unit: Keyword
+    between_kw: Optional[Keyword]
+    start: FrameBound
+    and_kw: Optional[Keyword]
+    end: Optional[FrameBound]
+
+
+@dataclass
+class PartitionBy(Node):
+    kwseq: KeywordSequence
+    exprs: Sequence[WithTrailingComma[Expression]]
+
+
+@dataclass
+class WindowSpec(Node):
+    left_paren: Punctuation
+    base: Optional[Identifier]
+    partition_by: Optional[PartitionBy]
+    order_by: Optional[OrderByClause]
+    frame: Optional[WindowFrame]
+    right_paren: Punctuation
+
+
+@dataclass
+class WindowFunction(Expression):
+    call: FunctionCall
+    over_kw: Keyword
+    window: Union[Identifier, WindowSpec]
+
+
+@dataclass
+class NamedWindow(Node):
+    name: Identifier
+    as_kw: Keyword
+    spec: WindowSpec
+
+
+@dataclass
+class WindowClause(Clause):
+    kw: Keyword
+    windows: Sequence[WithTrailingComma[NamedWindow]]
+
+
+@dataclass
 class LimitClause(Clause):
     kw: Keyword = field(compare=False, repr=False)
     row_count: Expression
@@ -574,6 +628,7 @@ class Select(Statement):
     into_before_lock_mode: MaybeClause[IntoOption] = None
     lock_mode: MaybeClause[LockMode] = None
     into: MaybeClause[IntoOption] = None
+    window: Optional[WindowClause] = None
 
 
 @dataclass
@@ -1488,6 +1543,13 @@ def _parse_single_select(p: Parser) -> Select:
     where_clause = _parse_maybe_clause(p, _parse_where_clause)
     group_by_clause = _parse_maybe_clause(p, _parse_group_by_clause)
     having_clause = _parse_maybe_clause(p, _parse_having_clause)
+    window = None
+    if p.dialect.supports_feature(Feature.window_functions):
+        window_kw = _maybe_consume_keyword(p, "WINDOW")
+        if window_kw is not None:
+            window = WindowClause(
+                window_kw, _parse_comma_separated(p, _parse_named_window)
+            )
     order_by_clause = _parse_maybe_clause(p, _parse_order_by_clause)
     select_limit_clause = _parse_maybe_clause(p, _parse_select_limit_clause)
     into2 = _parse_maybe_clause(p, _parse_into_option)
@@ -1510,6 +1572,7 @@ def _parse_single_select(p: Parser) -> Select:
         into2,
         lock_mode,
         into3,
+        window=window,
     )
 
 
@@ -2294,6 +2357,58 @@ def _parse_function_call(p: Parser, callee: Expression) -> FunctionCall:
     return FunctionCall(callee, left_paren, args, right_paren)
 
 
+def _parse_frame_bound(p: Parser) -> FrameBound:
+    bound = _maybe_consume_one_of_kwseqs(
+        p, [["CURRENT", "ROW"], ["UNBOUNDED", "PRECEDING"], ["UNBOUNDED", "FOLLOWING"]]
+    )
+    if bound is not None:
+        return bound
+    token = _next_or_else(p, "window frame bound")
+    amount: Expression
+    if token.typ is TokenType.number:
+        amount = NumericLiteral(token, token.text)
+    elif token.typ is TokenType.placeholder:
+        amount = Placeholder(token, token.text)
+    else:
+        raise ParseError.from_unexpected_token(token, "window frame bound")
+    return FrameOffset(amount, _expect_one_of_keywords(p, ["PRECEDING", "FOLLOWING"]))
+
+
+def _parse_window_frame(p: Parser) -> Optional[WindowFrame]:
+    unit = _maybe_consume_one_of_keywords(p, ["ROWS", "RANGE"])
+    if unit is None:
+        return None
+    between = _maybe_consume_keyword(p, "BETWEEN")
+    start = _parse_frame_bound(p)
+    if between is None:
+        return WindowFrame(unit, None, start, None, None)
+    and_kw = _expect_keyword(p, "AND")
+    return WindowFrame(unit, between, start, and_kw, _parse_frame_bound(p))
+
+
+def _parse_window_spec(p: Parser) -> WindowSpec:
+    left = _expect_punctuation(p, "(")
+    base = None
+    if not any(
+        _next_is_keyword(p, kw) for kw in ("PARTITION", "ORDER", "ROWS", "RANGE")
+    ):
+        base = _maybe_parse_identifier(p)
+    partition = None
+    by = _maybe_consume_keyword_sequence(p, ["PARTITION", "BY"])
+    if by is not None:
+        partition = PartitionBy(by, _parse_comma_separated(p, _parse_expression))
+    order = _parse_order_by_clause(p)
+    frame = _parse_window_frame(p)
+    right = _expect_punctuation(p, ")")
+    return WindowSpec(left, base, partition, order, frame, right)
+
+
+def _parse_named_window(p: Parser) -> NamedWindow:
+    name = _parse_identifier(p)
+    as_kw = _expect_keyword(p, "AS")
+    return NamedWindow(name, as_kw, _parse_window_spec(p))
+
+
 def _parse_else_clause(p: Parser) -> Optional[ElseClause]:
     kw = _maybe_consume_keyword(p, "ELSE")
     if kw is None:
@@ -2555,6 +2670,17 @@ def _parse_leading_simple_expression(p: Parser) -> Expression:
 
 def _parse_simple_expression(p: Parser) -> Expression:
     expr = _parse_leading_simple_expression(p)
+    if isinstance(expr, FunctionCall) and p.dialect.supports_feature(
+        Feature.window_functions
+    ):
+        over = _maybe_consume_keyword(p, "OVER")
+        if over is not None:
+            window = (
+                _parse_window_spec(p)
+                if _next_is_punctuation(p, "(")
+                else _parse_identifier(p)
+            )
+            expr = WindowFunction(expr, over, window)
     if _next_is_punctuation(p, "::"):
         return _parse_colon_cast(expr, p)
     else:
