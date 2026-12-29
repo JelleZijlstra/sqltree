@@ -434,10 +434,22 @@ class Formatter(Visitor[None]):
         self.visit(node.keyword)
 
     def visit_Identifier(self, node: p.Identifier) -> None:
-        if (node.text.upper() in self.dialect.get_keywords()) or any(
-            not c.isalnum() and c != "_" for c in node.text
+        parent = self.node_stack[-2] if len(self.node_stack) >= 2 else None
+        delimiter = self.dialect.get_identifier_delimiter()
+        # Without AS, an alias like "limit" can be read as part of the query.
+        quoted_alias = (
+            isinstance(parent, p.SelectExpr)
+            and parent.alias is node
+            and parent.as_kw is None
+            and node.token.text.startswith(delimiter)
+        )
+        if (
+            not node.text
+            or not (node.text[0].isalpha() or node.text[0] == "_")
+            or node.text.upper() in self.dialect.get_keywords()
+            or quoted_alias
+            or any(not c.isalnum() and c != "_" for c in node.text)
         ):
-            delimiter = self.dialect.get_identifier_delimiter()
             self.write(f"{delimiter}{node.text}{delimiter}")
         else:
             self.write(node.text)
