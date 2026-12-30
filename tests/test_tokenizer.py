@@ -11,6 +11,11 @@ def check(sql: str, tokens: Sequence[Token]) -> None:
     assert actual == tokens
 
 
+def test_positive_exponent() -> None:
+    sql = "1e+2"
+    check(sql, [TokenType.number.make(sql, Location(sql, 0, 3))])
+
+
 def test_tokenize() -> None:
     sql = "SELECT * FROM table WHERE x = 3 AND y = 'x' AND z = {x} AND alpha = %s -- x"
     L = partial(Location, sql)
