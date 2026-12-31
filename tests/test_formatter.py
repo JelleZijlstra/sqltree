@@ -539,6 +539,7 @@ def test_literals() -> None:
     assert format("select 1.0E10") == "SELECT 1.0e10\n"
     assert format("select 1.0e-10") == "SELECT 1.0e-10\n"
     assert format("select 1E-2 ") == "SELECT 1e-2\n"
+    assert format("select 1.0E+10 + 2") == "SELECT 1.0e+10 + 2\n"
 
 
 def test_union() -> None:

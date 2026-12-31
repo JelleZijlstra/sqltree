@@ -165,9 +165,8 @@ def tokenize(sql: str, dialect: Dialect) -> Iterable[Token]:
                 pi.next()
                 text += char
                 char = pi.peek()
-                if char == "-":
-                    pi.next()
-                    text += "-"
+                if char in ("-", "+"):
+                    text += pi.next()
                 text += _consume_integer(pi)
         elif char in QUOTATIONS:
             token_type = TokenType.string
